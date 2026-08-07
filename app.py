@@ -183,8 +183,12 @@ def points_col(use_net: bool) -> str:
 
 def overall_table(df, use_net):
     col = points_col(use_net)
-    t = (df.groupby(["team", "manager"], as_index=False)[col].sum()
-           .rename(columns={col: "Total"})
+    d = df.copy()
+    d["hit_gw"] = (d["transfer_cost"] > 0).astype(int)   # 1 if this GW had a hit
+    t = (d.groupby(["team", "manager"], as_index=False)
+           .agg(**{"Total": (col, "sum"),
+                   "Hits (pts)": ("transfer_cost", "sum"),
+                   "Hit GWs": ("hit_gw", "sum")})
            .sort_values("Total", ascending=False)
            .reset_index(drop=True))
     t.insert(0, "Rank", t.index + 1)
@@ -193,8 +197,8 @@ def overall_table(df, use_net):
 
 def weekly_table(df, gw, use_net):
     col = points_col(use_net)
-    t = (df[df["event"] == gw][["team", "manager", col]]
-           .rename(columns={col: "GW Points"})
+    t = (df[df["event"] == gw][["team", "manager", col, "transfer_cost"]]
+           .rename(columns={col: "GW Points", "transfer_cost": "Hit (pts)"})
            .sort_values("GW Points", ascending=False)
            .reset_index(drop=True))
     t.insert(0, "Rank", t.index + 1)
@@ -206,8 +210,11 @@ def monthly_table(df, month_map, month_label, use_net):
     d = df.copy()
     d["month"] = d["event"].map(month_map)
     d = d[d["month"] == month_label]
-    t = (d.groupby(["team", "manager"], as_index=False)[col].sum()
-           .rename(columns={col: "Month Points"})
+    d["hit_gw"] = (d["transfer_cost"] > 0).astype(int)
+    t = (d.groupby(["team", "manager"], as_index=False)
+           .agg(**{"Month Points": (col, "sum"),
+                   "Hits (pts)": ("transfer_cost", "sum"),
+                   "Hit GWs": ("hit_gw", "sum")})
            .sort_values("Month Points", ascending=False)
            .reset_index(drop=True))
     t.insert(0, "Rank", t.index + 1)
